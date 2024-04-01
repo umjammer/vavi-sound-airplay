@@ -39,7 +39,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
 
     public static javax.sound.sampled.DataLine.Info info =
             new javax.sound.sampled.DataLine.Info(AirPlayTargetDataLine.class,
-                                                  new AudioFormat(44100, 16, 2, true, true));
+                    new AudioFormat(44100, 16, 2, true, true));
 
     private List<LineListener> listeners = new ArrayList<>();
 
@@ -65,7 +65,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
 
     private BlockingDeque<Byte> buffer;
 
-    private Buffer sink = new Buffer() {
+    private final Buffer sink = new Buffer() {
         @Override
         public int write(byte[] b, int ofs, int len) {
             int i = ofs;
@@ -74,7 +74,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
                     buffer.put(b[i]);
                 }
             } catch (InterruptedException e) {
-                e.printStackTrace();
+                Debug.printStackTrace(e);
             }
 //Debug.println("incoming: " + i);
             return i - ofs;
@@ -94,7 +94,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
     @Override
     public void start() {
         while (!isOpen) {
-            try { Thread.sleep(5000); } catch (InterruptedException e) { e.printStackTrace(); }
+            try { Thread.sleep(5000); } catch (InterruptedException e) { Debug.printStackTrace(e); }
 if (!isAnnounced) {
  Debug.println("waiting for server open...");
 } else {
@@ -267,5 +267,3 @@ Debug.println("BlockingDeque#take() interrupted");
         return i - off;
     }
 }
-
-/* */

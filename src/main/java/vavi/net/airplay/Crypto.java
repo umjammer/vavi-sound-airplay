@@ -83,10 +83,10 @@ public class Crypto {
         }
 
         // RSA
-        byte[] crypted = encrypt(out.toByteArray());
+        byte[] encrypted = encrypt(out.toByteArray());
 
         // Encode64
-        String ret = Base64.getEncoder().encodeToString(crypted);
+        String ret = Base64.getEncoder().encodeToString(encrypted);
 
         // On retire les ==
         return ret.replace("=", "").replace("\r", "").replace("\n", "");
@@ -104,5 +104,3 @@ public class Crypto {
         return decryptionCipher.doFinal(array);
     }
 }
-
-/* */
