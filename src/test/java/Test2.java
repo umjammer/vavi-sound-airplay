@@ -34,13 +34,13 @@ public class Test2 {
 
     @Test
     void test() throws Exception {
-        System.err.println(String.join(", ", Arrays.stream(RtspServer.RtspListener.RequestType.values()).map(Enum::toString).toArray(String[]::new)));
+        Debug.println(String.join(", ", Arrays.stream(RtspServer.RtspListener.RequestType.values()).map(Enum::toString).toArray(String[]::new)));
     }
 
     @Test
     void test2() throws Exception {
         Mixer.Info[] infos = AudioSystem.getMixerInfo();
-        Arrays.stream(infos).forEach(System.err::println);
+        Arrays.stream(infos).forEach(i -> System.err.println(i + ", " + i.getClass().getName()));
     }
 
     /**
