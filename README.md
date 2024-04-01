@@ -1,7 +1,7 @@
 [![release](https://jitpack.io/v/umjammer/vavi-sound-airplay.svg)](https://jitpack.io/#umjammer/vavi-sound-airplay)
 [![Java CI](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/maven.yml/badge.svg)](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/maven.yml)
 [![CodeQL](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/codeql-analysis.yml)
-![Java](https://img.shields.io/badge/Java-8-b07219)
+![Java](https://img.shields.io/badge/Java-17-b07219)
 
 # vavi-sound-airplay
 
@@ -13,7 +13,7 @@
 
 this project is a fork of [RPlay](https://github.com/bencall/RPlay) by Benjamin de Callatay
 
-## Installation
+## Instal
 
  * maven: https://jitpack.io/#umjammer/vavi-sound-airplay
  * create key.pk8 from [sharport](https://github.com/albertz/shairport/blob/3892180dde4aefec7a97581d9beda8bee7f68fa8/shairport.c#L1156-L1178) and copy into your class path
@@ -23,15 +23,11 @@ this project is a fork of [RPlay](https://github.com/bencall/RPlay) by Benjamin 
  $ cp key.pk8 src/test/resources
 ```
 
-## Thanks
+## Usage
 
- * Big thanks to David Hammerton for releasing an ALAC decoder and to soiaf for porting it to Java (https://github.com/soiaf/Java-Apple-Lossless-decoder).
- * Thanks to Jame Laird for his C implementation (shairport - https://github.com/albertz/shairport)
- * Thanks to anyone involved in one of the libraries i used for creating this software.
+## References
 
-## Libraries & References
-
-These libraries are included in RPlay:
+### These libraries are included in RPlay:
 
  * ~~http://www.bouncycastle.org/latest_releases.html~~
  * ~~http://commons.apache.org/~~
@@ -39,7 +35,13 @@ These libraries are included in RPlay:
  * ~~https://github.com/soiaf/Java-Apple-Lossless-decoder~~ https://github.com/umjammer/vavi-sound-alac
  * ~~http://jmdns.sourceforge.net~~ https://github.com/jmdns/jmdns
 
-## Contributors
+### Thanks
+
+* Big thanks to David Hammerton for releasing an ALAC decoder and to soiaf for porting it to Java (https://github.com/soiaf/Java-Apple-Lossless-decoder).
+* Thanks to Jame Laird for his C implementation (shairport - https://github.com/albertz/shairport)
+* Thanks to anyone involved in one of the libraries i used for creating this software.
+
+### Contributors
 
  * [David Hammerton]
  * [James Laird]
