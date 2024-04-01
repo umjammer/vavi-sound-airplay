@@ -6,6 +6,8 @@
 
 package vavi.sound.sampled.airplay;
 
+import java.io.InputStream;
+import java.util.Properties;
 import javax.sound.sampled.Control;
 import javax.sound.sampled.Control.Type;
 import javax.sound.sampled.Line;
@@ -22,11 +24,29 @@ import javax.sound.sampled.Mixer;
  */
 public class AirPlayMixer implements Mixer {
 
+    static {
+        try {
+            try (InputStream is = AirPlayMixer.class.getResourceAsStream("/META-INF/maven/vavi/vavi-sound-airplay/pom.properties")) {
+                if (is != null) {
+                    Properties props = new Properties();
+                    props.load(is);
+                    version = props.getProperty("version", "undefined in pom.properties");
+                } else {
+                    version = System.getProperty("vavi.test.version", "undefined");
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static final String version;
+
     public static Mixer.Info mixerInfo = new Mixer.Info(
         "AirPlay Mixer",
         "vavi",
         "Mixer for AirPlay",
-        "0.0.5") {};
+            version) {};
 
     @Override
     public javax.sound.sampled.Mixer.Info getMixerInfo() {
