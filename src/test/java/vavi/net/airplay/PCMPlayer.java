@@ -1,6 +1,8 @@
 
 package vavi.net.airplay;
 
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.DataLine;
@@ -10,6 +12,8 @@ import javax.sound.sampled.SourceDataLine;
 
 
 public class PCMPlayer implements RaopSink.Buffer {
+
+    private static final Logger logger = System.getLogger(PCMPlayer.class.getName());
 
     private AudioFormat audioFormat;
     private Info info;
@@ -24,7 +28,7 @@ public class PCMPlayer implements RaopSink.Buffer {
             dataLine.start();
 
         } catch (LineUnavailableException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
     }
 

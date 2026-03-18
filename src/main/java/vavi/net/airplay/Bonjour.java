@@ -5,18 +5,17 @@
 package vavi.net.airplay;
 
 import java.io.IOException;
+import java.lang.System.Logger;
 import java.net.InetAddress;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.logging.Level;
+import java.lang.System.Logger.Level;
 
 import javax.jmdns.JmDNS;
 import javax.jmdns.JmmDNS;
 import javax.jmdns.ServiceInfo;
 import javax.jmdns.impl.JmmDNSImpl;
 import javax.jmdns.impl.NetworkTopologyEventImpl;
-
-import vavi.util.Debug;
 
 
 /**
@@ -26,7 +25,9 @@ import vavi.util.Debug;
  */
 public class Bonjour {
 
-    private JmmDNS mdns;
+    private static final Logger logger = System.getLogger(Bonjour.class.getName());
+
+    private final JmmDNS mdns;
 
     public Bonjour(String name, String identifier, int port, boolean pass) throws IOException {
 
@@ -48,7 +49,7 @@ public class Bonjour {
         // Zeroconf registration
         ServiceInfo info = ServiceInfo
                 .create(identifier + "@" + name + "._raop._tcp.local", identifier + "@" + name, port, 0, 0, txtRec);
-Debug.println(Level.FINE, info);
+logger.log(Level.DEBUG, info);
 
         mdns = JmmDNS.Factory.getInstance();
         ((JmmDNSImpl) mdns).inetAddressAdded(new NetworkTopologyEventImpl(JmDNS.create(InetAddress.getByName("localhost")),
@@ -59,11 +60,11 @@ Debug.println(Level.FINE, info);
             // the local interface
             Thread.sleep(1000);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
 
         mdns.registerService(info);
-Debug.println(Level.FINE, "service registered");
+logger.log(Level.DEBUG, "service registered");
     }
 
     /**

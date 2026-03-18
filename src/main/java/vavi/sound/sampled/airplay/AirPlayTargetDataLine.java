@@ -6,11 +6,12 @@
 
 package vavi.sound.sampled.airplay;
 
+import java.lang.System.Logger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingDeque;
 import java.util.concurrent.LinkedBlockingDeque;
-import java.util.logging.Level;
+import java.lang.System.Logger.Level;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.Control;
@@ -37,11 +38,13 @@ import vavi.util.Debug;
  */
 public class AirPlayTargetDataLine implements TargetDataLine {
 
-    public static javax.sound.sampled.DataLine.Info info =
+    private static final Logger logger = System.getLogger(AirPlayTargetDataLine.class.getName());
+
+    public static final javax.sound.sampled.DataLine.Info info =
             new javax.sound.sampled.DataLine.Info(AirPlayTargetDataLine.class,
                     new AudioFormat(44100, 16, 2, true, true));
 
-    private List<LineListener> listeners = new ArrayList<>();
+    private final List<LineListener> listeners = new ArrayList<>();
 
     protected void fireUpdate(LineEvent event) {
         listeners.forEach(l -> l.update(event));
@@ -55,7 +58,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
 
     private boolean isRunning;
 
-    private int available = -1;
+    private final int available = -1;
 
     // 8196 is the best
     private int bufferSize = 8196;
@@ -76,7 +79,7 @@ public class AirPlayTargetDataLine implements TargetDataLine {
             } catch (InterruptedException e) {
                 Debug.printStackTrace(e);
             }
-//Debug.println("incoming: " + i);
+//logger.log(Level.DEBUG, "incoming: " + i);
             return i - ofs;
         }
     };
@@ -96,9 +99,9 @@ public class AirPlayTargetDataLine implements TargetDataLine {
         while (!isOpen) {
             try { Thread.sleep(5000); } catch (InterruptedException e) { Debug.printStackTrace(e); }
 if (!isAnnounced) {
- Debug.println("waiting for server open...");
+ logger.log(Level.DEBUG, "waiting for server open...");
 } else {
- Debug.println("connect me from iTunes...");
+ logger.log(Level.DEBUG, "connect me from iTunes...");
 }
         }
         isRunning = true;
@@ -171,14 +174,14 @@ if (!isAnnounced) {
     @Override
     public void open() throws LineUnavailableException {
         if (server != null) {
-Debug.println("server is already running");
+logger.log(Level.DEBUG, "server is already running");
             return;
         }
         buffer = new LinkedBlockingDeque<>(bufferSize);
 
         server = new RtspServer("AirPlayTargetDataLine");
         server.addRtspListener(r -> {
-Debug.println(Level.FINE, "rtsp event type: " + r.getType());
+logger.log(Level.DEBUG, "rtsp event type: " + r.getType());
             if (r.getType() == RequestType.SETUP) {
                 if (!isOpen) {
                     isOpen = true;
@@ -192,7 +195,7 @@ Debug.println(Level.FINE, "rtsp event type: " + r.getType());
             }
         });
         server.setRaopSink(sink);
-Debug.println(Level.FINE, "rtsp sink set: " + sink.getClass().getName());
+logger.log(Level.DEBUG, "rtsp sink set: " + sink.getClass().getName());
         server.start();
 
         blockingDequeThread = Thread.currentThread();
@@ -262,7 +265,7 @@ Debug.println(Level.FINE, "rtsp sink set: " + sink.getClass().getName());
                 b[i] = buffer.take();
             }
         } catch (InterruptedException e) {
-Debug.println("BlockingDeque#take() interrupted");
+logger.log(Level.DEBUG, "BlockingDeque#take() interrupted");
         }
         return i - off;
     }

@@ -4,6 +4,7 @@
 
 package vavi.net.airplay;
 
+import java.lang.System.Logger.Level;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -11,7 +12,7 @@ import java.util.Arrays;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
-import java.util.logging.Logger;
+import java.lang.System.Logger;
 
 import javax.crypto.Cipher;
 import javax.crypto.NoSuchPaddingException;
@@ -30,7 +31,7 @@ import com.beatofthedrum.alacdecoder.Alac;
  */
 public class RaopBuffer {
 
-    private static Logger logger = Logger.getLogger(RaopBuffer.class.getName());
+    private static final Logger logger = System.getLogger(RaopBuffer.class.getName());
 
     private static class AudioData {
         boolean ready;
@@ -49,11 +50,11 @@ public class RaopBuffer {
     /** The lock for writing/reading concurrency */
     private final Lock lock = new ReentrantLock();
     /** The array that represents the buffer */
-    private AudioData[] audioBuffer;
+    private final AudioData[] audioBuffer;
     /** Can we read in buffer? */
     private boolean synced = false;
     /** Audio infos (rate, etc...) */
-    private RaopPacket session;
+    private final RaopPacket session;
     /** The seqnos at which we read and write */
     private int readIndex;
     private int writeIndex;
@@ -81,7 +82,7 @@ public class RaopBuffer {
     private Crypto crypto;
 
     /** Needed for asking missing packets */
-    private BiConsumer<Integer, Integer> resender;
+    private final BiConsumer<Integer, Integer> resender;
 
     /**
      * Instantiate the buffer
@@ -128,22 +129,22 @@ public class RaopBuffer {
                 // If no packets more or Not synced (flush: pause)
                 if (synced) {
                     // If it' because there is not enough packets
-logger.info("Underrun!!! Not enough frames in buffer!");
+logger.log(Level.INFO, "Underrun!!! Not enough frames in buffer!");
                 }
 
                 try {
                     // We say the decoder is stopped and we wait for signal
-logger.info("Waiting");
+logger.log(Level.INFO, "Waiting");
                     isDecoderStopped = true;
                     lock.wait();
                     isDecoderStopped = false;
-logger.info("re-starting");
+logger.log(Level.INFO, "re-starting");
                     readIndex++; // We read next packet
 
                     // Underrun: stream reset
                     session.resetFilter();
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    logger.log(Level.ERROR, e.getMessage(), e);
                 }
 
                 return null;
@@ -152,7 +153,7 @@ logger.info("re-starting");
             // Overrunning. Restart at a sane distance
             if (actualBufSize >= BUFFER_FRAMES) {
                 // overrunning! uh-oh. restart at a sane distance
-logger.info("Overrun!!! Too much frames in buffer!");
+logger.log(Level.INFO, "Overrun!!! Too much frames in buffer!");
                 readIndex = writeIndex - START_FILL;
             }
             // we get the value before to unlock ;-)
@@ -170,7 +171,7 @@ logger.info("Overrun!!! Too much frames in buffer!");
             AudioData buf = audioBuffer[read % BUFFER_FRAMES];
 
             if (!buf.ready) {
-logger.info("Missing Frame!");
+logger.log(Level.INFO, "Missing Frame!");
                 // Set to zero then
                 Arrays.fill(buf.data, 0);
             }
@@ -225,7 +226,7 @@ logger.info("Missing Frame!");
                 audioBuffer[(seqno % BUFFER_FRAMES)].ready = true;
             } else {
                 // Really to late
-logger.info("Late packet with seq. numb.: " + seqno);
+logger.log(Level.INFO, "Late packet with seq. numb.: " + seqno);
             }
 
             // The number of packet in buffer
@@ -284,7 +285,7 @@ logger.info("Late packet with seq. numb.: " + seqno);
         try {
             crypto = new Crypto(session.getAesKey(), session.getAesIv());
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
     }
 
@@ -303,7 +304,7 @@ logger.info("Late packet with seq. numb.: " + seqno);
         try {
             return crypto.decrypt(array, inputOffset, inputLen, output, outputOffset);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
             return -1;
         }
     }

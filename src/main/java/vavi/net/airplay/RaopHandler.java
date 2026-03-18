@@ -5,10 +5,11 @@
 package vavi.net.airplay;
 
 import java.io.IOException;
+import java.lang.System.Logger.Level;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.util.logging.Logger;
+import java.lang.System.Logger;
 
 import vavi.net.airplay.UdpServer.UdpHandler;
 
@@ -20,7 +21,7 @@ import vavi.net.airplay.UdpServer.UdpHandler;
  */
 public class RaopHandler implements UdpHandler {
 
-    static Logger logger = Logger.getLogger(RaopHandler.class.getName());
+    static final Logger logger = System.getLogger(RaopHandler.class.getName());
 
     // Constants
 
@@ -37,10 +38,10 @@ public class RaopHandler implements UdpHandler {
     /** client address */
     private InetAddress rtpClient;
     /** Audio infos and datas */
-    private RaopPacket packet;
-    private RaopBuffer audioBuffer;
+    private final RaopPacket packet;
+    private final RaopBuffer audioBuffer;
     /** The audio player */
-    private RaopSink sink;
+    private final RaopSink sink;
 
     /**
      * Constructor.
@@ -98,6 +99,7 @@ public class RaopHandler implements UdpHandler {
     /**
      * When udpListener gets a packet
      */
+    @Override
     public void packetReceived(DatagramSocket socket, DatagramPacket packet) {
         this.rtpClient = packet.getAddress(); // The client address
 
@@ -129,7 +131,7 @@ public class RaopHandler implements UdpHandler {
      * @param last
      */
     private void resendRequest(int first, int last) {
-logger.info("Resend Request: " + first + "::" + last);
+logger.log(Level.INFO, "Resend Request: " + first + "::" + last);
         if (last < first) {
             return;
         }
@@ -145,7 +147,7 @@ logger.info("Resend Request: " + first + "::" + last);
             controlSocket.send(temp);
 
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
     }
 

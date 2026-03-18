@@ -21,9 +21,9 @@ public class RtspRequest {
     private String directory;
     private String rtspVersion;
     private String content;
-    private List<String> headers;
-    private List<String> headerContent;
-    private String rawPacket;
+    private final List<String> headers;
+    private final List<String> headerContent;
+    private final String rawPacket;
 
     private static final Pattern firstLinePattern = Pattern.compile("^(\\w+)\\W(.+)\\WRTSP/(.+)\r\n");
     private static final Pattern headerPattern = Pattern.compile("^([\\w-]+):\\W(.+)\r\n", Pattern.MULTILINE);

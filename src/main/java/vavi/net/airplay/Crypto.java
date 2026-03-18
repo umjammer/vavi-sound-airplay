@@ -33,9 +33,9 @@ import javax.crypto.NoSuchPaddingException;
  */
 public class Crypto {
 
-    private static Key key;
-    private Cipher encryptionCipher;
-    private Cipher decryptionCipher;
+    private static final Key key;
+    private final Cipher encryptionCipher;
+    private final Cipher decryptionCipher;
 
     static {
         try {

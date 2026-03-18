@@ -6,6 +6,7 @@ package vavi.net.airplay;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger.Level;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
@@ -17,7 +18,7 @@ import java.util.EventObject;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.logging.Logger;
+import java.lang.System.Logger;
 
 import vavi.net.airplay.RtspServer.RtspListener.EventType;
 import vavi.net.airplay.RtspServer.RtspListener.RtspEvent;
@@ -31,19 +32,19 @@ import vavi.util.ByteUtil;
  */
 public class RtspServer {
 
-    private static Logger logger = Logger.getLogger(RtspServer.class.getName());
+    private static final Logger logger = System.getLogger(RtspServer.class.getName());
 
     private Bonjour mdns;
     private ServerSocket serverSocket = null;
-    private String name;
-    private int port;
-    private transient String password;
+    private final String name;
+    private final int port;
+    private final transient String password;
     private boolean stopThread = false;
-    private ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public interface RtspListener {
         class RtspEvent extends EventObject {
-            private Type type;
+            private final Type type;
             public RtspEvent(Object source, Type type) {
                 super(source);
                 this.type = type;
@@ -75,7 +76,7 @@ public class RtspServer {
         void update(RtspEvent request);
     }
 
-    private List<RtspListener> listeners = new ArrayList<>();
+    private final List<RtspListener> listeners = new ArrayList<>();
 
     protected void fireUpdate(RtspEvent request) {
         listeners.forEach(l -> l.update(request));
@@ -108,7 +109,7 @@ public class RtspServer {
         this.password = password;
     }
 
-    private byte[] getHardwareAdress() {
+    private static byte[] getHardwareAdress() {
         byte[] hwAddr = null;
         InetAddress local;
 
@@ -120,7 +121,7 @@ public class RtspServer {
                 hwAddr = ni.getHardwareAddress();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
 
         return hwAddr;
@@ -131,7 +132,7 @@ public class RtspServer {
     }
 
     private void run() {
-logger.fine("starting rtsp server...");
+logger.log(Level.DEBUG, "starting rtsp server...");
 
         // Setup safe shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -154,7 +155,7 @@ System.err.println("service stopped.");
 
             // DNS Emitter (Bonjour)
             byte[] hwAddr = getHardwareAdress();
-logger.fine("hardware adress: " + Arrays.toString(hwAddr));
+logger.log(Level.DEBUG, "hardware adress: " + Arrays.toString(hwAddr));
             // You need a serial bogus to connect
             if (hwAddr == null) {
                 hwAddr = new byte[6];
@@ -166,25 +167,25 @@ logger.fine("hardware adress: " + Arrays.toString(hwAddr));
             // Check if password is set
             mdns = new Bonjour(name, ByteUtil.toHexString(hwAddr), port, password != null);
 
-logger.fine("announced [" + name + "@" + ByteUtil.toHexString(hwAddr) + "]");
+logger.log(Level.DEBUG, "announced [" + name + "@" + ByteUtil.toHexString(hwAddr) + "]");
             fireUpdate(new RtspEvent(this, EventType.MDNS_ANNOUNCED));
 
             // We listen for new connections
             try {
                 serverSocket = new ServerSocket(port);
             } catch (IOException e) {
-logger.info("port busy, using default.");
+logger.log(Level.INFO, "port busy, using default.");
                 serverSocket = new ServerSocket();
             }
 
             serverSocket.setSoTimeout(1000);
 
-logger.fine("service started.");
+logger.log(Level.DEBUG, "service started.");
 
             while (!stopThread) {
                 try {
                     Socket socket = serverSocket.accept();
-logger.info("accepted connection from " + socket.toString());
+logger.log(Level.INFO, "accepted connection from " + socket.toString());
 
                     // Check if password is set
                     RtspHandler handler;
@@ -205,16 +206,16 @@ logger.info("accepted connection from " + socket.toString());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (Throwable t) {
-            t.printStackTrace();
+            logger.log(Level.ERROR, t.getMessage(), t);
         } finally {
             try {
                 mdns.stop();
                 serverSocket.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                logger.log(Level.ERROR, e.getMessage(), e);
             }
         }
-logger.fine("stopped rtsp server...");
+logger.log(Level.DEBUG, "stopped rtsp server...");
     }
 
     public void stop() {

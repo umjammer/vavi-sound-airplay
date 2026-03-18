@@ -19,8 +19,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.lang.System.Logger.Level;
+import java.lang.System.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,9 +42,9 @@ import vavi.util.ByteUtil;
  */
 public class RtspHandler implements Runnable {
 
-    private static Logger logger = Logger.getLogger(RtspHandler.class.getName());
+    private static final Logger logger = System.getLogger(RtspHandler.class.getName());
 
-    private List<RtspListener> listeners = new ArrayList<>();
+    private final List<RtspListener> listeners = new ArrayList<>();
 
     protected void fireUpdate(RtspEvent request) {
         listeners.forEach(l -> l.update(request));
@@ -58,7 +58,7 @@ public class RtspHandler implements Runnable {
 
     public void setRaopSink(RaopSink.Buffer sink) {
         this.sink = sink;
-//Debug.println("rtsp sink set: " + sink + "@" + this.hashCode());
+//logger.log(Level.DEBUG, "rtsp sink set: " + sink + "@" + this.hashCode());
     }
 
     // Connected socket
@@ -70,9 +70,9 @@ public class RtspHandler implements Runnable {
 
     // Audio listener
     private RaopHandler raopHandler;
-    private byte[] hwAddr;
-    private BufferedReader in;
-    private transient String password;
+    private final byte[] hwAddr;
+    private final BufferedReader in;
+    private final transient String password;
     private RtspResponse response;
 
     // Pre-define patterns
@@ -84,7 +84,7 @@ public class RtspHandler implements Runnable {
     private static final Pattern timingPattern = Pattern.compile(";timing_port=(\\d+)");
     private static final Pattern volumePattern = Pattern.compile("volume: (.+)");
 
-    private Crypto crypto;
+    private final Crypto crypto;
 
     public RtspHandler(byte[] hwAddr, Socket socket) throws IOException {
         this(hwAddr, socket, null);
@@ -155,11 +155,11 @@ public class RtspHandler implements Runnable {
 
             byte[] ip = ((InetSocketAddress) localAddress).getAddress().getAddress();
 
-logger.fine("challenge: " + ByteUtil.toHexString(ip) + ", " + ByteUtil.toHexString(hwAddr));
+logger.log(Level.DEBUG, "challenge: " + ByteUtil.toHexString(ip) + ", " + ByteUtil.toHexString(hwAddr));
             // Write
             response.addHeader("Apple-Response", getChallengeResponse(challenge, ip, hwAddr));
 //        } else {
-//logger.info("challenge is null");
+//logger.log(Level.INFO, "challenge is null");
         }
 
 try {
@@ -208,7 +208,7 @@ try {
             }
 
             // Launching audioserver
-//Debug.println("sink: " + sink + "@" + this.hashCode());
+//logger.log(Level.DEBUG, "sink: " + sink + "@" + this.hashCode());
             raopHandler = new RaopHandler(new RaopPacket(aesIv, aesKey, fmtp, controlPort, timingPort), sink);
 
             response.addHeader("Transport", request.getHeader("Transport") + ";server_port=" + raopHandler.getServerPort());
@@ -242,15 +242,15 @@ try {
 
             break;
         default:
-            logger.warning("REQUEST(" + method + "): Not Supported Yet!");
-            logger.warning(request.toString());
+            logger.log(Level.WARNING, "REQUEST(" + method + "): Not Supported Yet!");
+            logger.log(Level.WARNING, request.toString());
             break;
         }
 
         fireUpdate(new RtspEvent(this, method));
 
 } catch (IllegalArgumentException e) {
- logger.warning(e.getMessage());
+ logger.log(Level.WARNING, e.getMessage());
 }
 
         // We close the response
@@ -281,7 +281,7 @@ try {
                 hashtext.insert(0, "0");
             }
         } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
 
         return hashtext.toString();
@@ -292,7 +292,7 @@ try {
         try {
             return crypto.getChallengeResponce(challenge, ip, hwAddr);
         } catch (InvalidKeyException | IllegalBlockSizeException | BadPaddingException e) {
-e.printStackTrace();
+logger.log(Level.ERROR, e.getMessage(), e);
             return null;
         }
     }
@@ -308,7 +308,7 @@ e.printStackTrace();
             // Encrypt
             return crypto.decrypt(array);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
             return null;
         }
     }
@@ -316,10 +316,11 @@ e.printStackTrace();
     /**
      * Thread to listen packets
      */
+    @Override
     public void run() {
         try {
             do {
-logger.fine("listening packets ... ");
+logger.log(Level.DEBUG, "listening packets ... ");
                 // feed buffer until packet completed
                 StringBuilder packet = new StringBuilder();
                 int ret;
@@ -333,7 +334,7 @@ logger.fine("listening packets ... ");
                     // We handle the packet
                     RtspRequest request = new RtspRequest(packet.toString());
                     RtspResponse response = this.handleRequest(request);
-if (logger.isLoggable(Level.FINE)) {
+if (logger.isLoggable(Level.DEBUG)) {
  System.out.println(request.toDebugString());
  System.out.println(response.toDebugString());
 }
@@ -343,7 +344,7 @@ if (logger.isLoggable(Level.FINE)) {
                         oStream.write(response.toString());
                         oStream.flush();
                     } catch (IOException e) {
-                        e.printStackTrace();
+                        logger.log(Level.ERROR, e.getMessage(), e);
                     }
 
                     if ("TEARDOWN".equals(request.getMethod())) {
@@ -357,25 +358,25 @@ if (logger.isLoggable(Level.FINE)) {
             } while (socket != null);
 
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
 
         } finally {
             try {
                 if (in != null)
                     in.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                logger.log(Level.ERROR, e.getMessage(), e);
             } finally {
                 try {
                     if (socket != null)
                         socket.close();
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    logger.log(Level.ERROR, e.getMessage(), e);
                 }
             }
         }
 
         fireUpdate(new RtspEvent(this, EventType.CONNECTION_ENDED));
-logger.fine("connection ended.");
+logger.log(Level.DEBUG, "connection ended.");
     }
 }

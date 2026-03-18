@@ -10,7 +10,7 @@ package vavi.net.airplay;
  */
 public class RtspResponse {
 
-    private StringBuilder response = new StringBuilder();
+    private final StringBuilder response = new StringBuilder();
 
     public RtspResponse(String firstLine) {
         response.append(firstLine).append("\r\n");
