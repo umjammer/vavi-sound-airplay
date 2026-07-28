@@ -14,6 +14,7 @@ import javax.sound.sampled.Mixer;
 import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.TargetDataLine;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import vavi.net.airplay.RtspServer;
@@ -43,15 +44,9 @@ class TestCase {
         Arrays.stream(infos).forEach(i -> System.err.println(i + ", " + i.getClass().getName()));
     }
 
-    /**
-     * @param args
-     */
-    public static void main(String[] args) throws Exception {
-        t2(args);
-    }
-
-    /** by spi */
-    static void t2(String[] args) throws Exception {
+    @Test
+    @DisplayName("via spi")
+    void test3() throws Exception {
         // airplay
         Mixer mixer = AudioSystem.getMixer(AirPlayMixer.mixerInfo);
 Debug.println(mixer.getMixerInfo());
@@ -89,8 +84,9 @@ Debug.println("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX stream end.");
         airplay.close();
     }
 
-    /** direct */
-    static void t1(String[] args) throws Exception {
+    @Test
+    @DisplayName("api direct")
+    void test4() throws Exception {
         // airplay
         AudioFormat airplayFormat = new AudioFormat(44100, 16, 2, true, true);
         TargetDataLine airplay = new AirPlayTargetDataLine();

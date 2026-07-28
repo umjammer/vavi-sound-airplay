@@ -31,7 +31,7 @@ public class UdpServer {
     // Instance variables
     private final DatagramSocket socket;
     private final UdpHandler handler;
-    private boolean stopThread = false;
+    private volatile boolean stopThread = false;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -42,24 +42,18 @@ public class UdpServer {
     }
 
     private void run() {
-        boolean fin = stopThread;
-        while (!fin) {
+        while (!stopThread) {
             byte[] buffer = new byte[MAX_PACKET];
             DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
             try {
-                synchronized (socket) {
-                    if (socket != null) {
-                        socket.receive(packet);
-                        handler.packetReceived(socket, packet);
-                    }
-                }
+                socket.receive(packet);
+                handler.packetReceived(socket, packet);
             } catch (IOException e) {
+                if (stopThread || socket.isClosed()) {
+                    // closing the socket is how the loop is woken up
+                    break;
+                }
                 logger.log(Level.ERROR, e.getMessage(), e);
-            }
-
-            // Stop
-            synchronized (this) {
-                fin = this.stopThread;
             }
         }
     }

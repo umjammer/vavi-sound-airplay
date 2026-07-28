@@ -12,7 +12,6 @@ public class RaopPacket {
     private final byte[] aesIv;
     private final byte[] aesKey;
     private final int controlPort;
-    @SuppressWarnings("unused")
     private final int timingPort;
     private final int frameSize;
     private final int sampleSize;
@@ -71,6 +70,11 @@ public class RaopPacket {
 
     public int getControlPort() {
         return this.controlPort;
+    }
+
+    /** the port the sender answers timing requests on */
+    public int getTimingPort() {
+        return this.timingPort;
     }
 
     public int getFrameSize() {

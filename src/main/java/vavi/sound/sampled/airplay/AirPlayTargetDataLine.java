@@ -71,9 +71,10 @@ public class AirPlayTargetDataLine implements TargetDataLine {
     private final Buffer sink = new Buffer() {
         @Override
         public int write(byte[] b, int ofs, int len) {
+            int end = ofs + len;
             int i = ofs;
             try {
-                for (; i < len; i++) {
+                for (; i < end; i++) {
                     buffer.put(b[i]);
                 }
             } catch (InterruptedException e) {
@@ -259,9 +260,10 @@ logger.log(Level.DEBUG, "rtsp sink set: " + sink.getClass().getName());
 
     @Override
     public int read(byte[] b, int off, int len) {
+        int end = off + len;
         int i = off;
         try {
-            for (; i < len; i++) {
+            for (; i < end; i++) {
                 b[i] = buffer.take();
             }
         } catch (InterruptedException e) {

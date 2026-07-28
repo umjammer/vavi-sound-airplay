@@ -146,19 +146,14 @@ public class AirPlayMixer implements Mixer {
 
     @Override
     public void synchronize(Line[] lines, boolean maintainSync) {
-        // TODO Auto-generated method stub
-
     }
 
     @Override
     public void unsynchronize(Line[] lines) {
-        // TODO Auto-generated method stub
-
     }
 
     @Override
     public boolean isSynchronizationSupported(Line[] lines, boolean maintainSync) {
-        // TODO Auto-generated method stub
         return false;
     }
 
