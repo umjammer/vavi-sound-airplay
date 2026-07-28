@@ -95,6 +95,7 @@ Notes about recent Music.app:
  * https://github.com/albertz/shairport
  * ~~https://github.com/soiaf/Java-Apple-Lossless-decoder~~ https://github.com/umjammer/vavi-sound-alac
  * ~~http://jmdns.sourceforge.net~~ https://github.com/jmdns/jmdns
+ * https://github.com/music-assistant/airplay-cli
 
 ### Thanks
 
