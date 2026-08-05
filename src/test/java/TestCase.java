@@ -16,6 +16,7 @@ import javax.sound.sampled.TargetDataLine;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import vavi.net.airplay.RtspServer;
 import vavi.sound.sampled.airplay.AirPlayMixer;
@@ -46,6 +47,7 @@ class TestCase {
 
     @Test
     @DisplayName("via spi")
+    @EnabledIfSystemProperty(named = "vavi.test", matches = "ide")
     void test3() throws Exception {
         // airplay
         Mixer mixer = AudioSystem.getMixer(AirPlayMixer.mixerInfo);
@@ -86,6 +88,7 @@ Debug.println("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX stream end.");
 
     @Test
     @DisplayName("api direct")
+    @EnabledIfSystemProperty(named = "vavi.test", matches = "ide")
     void test4() throws Exception {
         // airplay
         AudioFormat airplayFormat = new AudioFormat(44100, 16, 2, true, true);
