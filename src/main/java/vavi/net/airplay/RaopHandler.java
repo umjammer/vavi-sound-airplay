@@ -5,10 +5,14 @@
 package vavi.net.airplay;
 
 import java.io.IOException;
+import java.lang.System.Logger.Level;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.util.logging.Logger;
+import java.lang.System.Logger;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import vavi.net.airplay.UdpServer.UdpHandler;
 
@@ -20,7 +24,7 @@ import vavi.net.airplay.UdpServer.UdpHandler;
  */
 public class RaopHandler implements UdpHandler {
 
-    static Logger logger = Logger.getLogger(RaopHandler.class.getName());
+    static final Logger logger = System.getLogger(RaopHandler.class.getName());
 
     // Constants
 
@@ -31,23 +35,46 @@ public class RaopHandler implements UdpHandler {
     /** Also in UDPListener (possible to merge it in one place?) */
     public static final int MAX_PACKET = 2048;
 
+    /** RTP payload types of the RAOP control channel */
+    private static final int TYPE_TIMING_REQUEST = 0x52;
+    private static final int TYPE_TIMING_RESPONSE = 0x53;
+    private static final int TYPE_SYNC = 0x54;
+    private static final int TYPE_RESEND_REQUEST = 0x55;
+    private static final int TYPE_RESEND_RESPONSE = 0x56;
+    private static final int TYPE_AUDIO = 0x60;
+
+    /** how often we ask the sender what time it is. Music.app drops a receiver that stays silent */
+    private static final long TIMING_INTERVAL = 3;
+
+    /** seconds between the NTP epoch (1900) and the unix epoch (1970) */
+    private static final long NTP_EPOCH_OFFSET = 2_208_988_800L;
+
     /** Sockets */
-    private DatagramSocket socket, controlSocket;
-    private UdpServer server;
+    private DatagramSocket socket, controlSocket, timingSocket;
+    private UdpServer server, controlServer, timingServer;
+    private final ScheduledExecutorService timingExecutor =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "raop-timing");
+                t.setDaemon(true);
+                return t;
+            });
     /** client address */
-    private InetAddress rtpClient;
+    private final InetAddress rtpClient;
     /** Audio infos and datas */
-    private RaopPacket packet;
-    private RaopBuffer audioBuffer;
+    private final RaopPacket packet;
+    private final RaopBuffer audioBuffer;
     /** The audio player */
-    private RaopSink sink;
+    private final RaopSink sink;
 
     /**
      * Constructor.
+     *
+     * @param rtpClient the sender, the control and timing channels are driven towards it
      */
-    public RaopHandler(RaopPacket packet, RaopSink.Buffer sinkBuffer) {
+    public RaopHandler(RaopPacket packet, InetAddress rtpClient, RaopSink.Buffer sinkBuffer) {
         // Init instance var
         this.packet = packet;
+        this.rtpClient = rtpClient;
 
         // Init functions
         audioBuffer = new RaopBuffer(packet, this::resendRequest);
@@ -56,13 +83,14 @@ public class RaopHandler implements UdpHandler {
     }
 
     public void stop() {
+        timingExecutor.shutdownNow();
         sink.stop();
         server.stop();
-        // l2.stopThread();
-        synchronized (socket) {
-            socket.close();
-        }
+        controlServer.stop();
+        timingServer.stop();
+        socket.close();
         controlSocket.close();
+        timingSocket.close();
     }
 
     public void setVolume(double vol) {
@@ -70,10 +98,24 @@ public class RaopHandler implements UdpHandler {
     }
 
     /**
-     * Return the server port for the bonjour service
+     * Return the audio port announced in the SETUP response
      */
     public int getServerPort() {
         return socket.getLocalPort();
+    }
+
+    /**
+     * Return the port the sender has to send its sync packets to
+     */
+    public int getControlPort() {
+        return controlSocket.getLocalPort();
+    }
+
+    /**
+     * Return the port the sender has to send its timing replies to
+     */
+    public int getTimingPort() {
+        return timingSocket.getLocalPort();
     }
 
     /**
@@ -85,40 +127,89 @@ public class RaopHandler implements UdpHandler {
             try {
                 socket = new DatagramSocket(port);
                 controlSocket = new DatagramSocket(port + 1);
+                timingSocket = new DatagramSocket(port + 2);
             } catch (IOException e) {
-                port = port + 2;
+                closeQuietly(socket);
+                closeQuietly(controlSocket);
+                port = port + 3;
                 continue;
             }
             break;
         }
 
         server = new UdpServer(socket, this);
+        controlServer = new UdpServer(controlSocket, this);
+        timingServer = new UdpServer(timingSocket, this);
+
+        // the sender expects the receiver to drive the NTP exchange
+        timingExecutor.scheduleAtFixedRate(this::timingRequest, 0, TIMING_INTERVAL, TimeUnit.SECONDS);
+    }
+
+    private static void closeQuietly(DatagramSocket socket) {
+        if (socket != null) {
+            socket.close();
+        }
     }
 
     /**
      * When udpListener gets a packet
      */
+    @Override
     public void packetReceived(DatagramSocket socket, DatagramPacket packet) {
-        this.rtpClient = packet.getAddress(); // The client address
+        // the top bit is the RTP marker, only the low 7 bits are the payload type
+        int type = packet.getData()[1] & 0x7f;
+        switch (type) {
+        case TYPE_AUDIO, TYPE_RESEND_RESPONSE -> audio(packet, type == TYPE_RESEND_RESPONSE ? 4 : 0);
+        case TYPE_SYNC, TYPE_TIMING_RESPONSE -> {
+            // nothing to do, we play what arrives. receiving them keeps the sender happy
+        }
+        default -> logger.log(Level.DEBUG, "unhandled rtp packet type: " + Integer.toHexString(type));
+        }
+    }
 
-        int type = packet.getData()[1] & ~0x80;
-        if (type == 0x60 || type == 0x56) { // audio data / resend
-            // Shift of 4 additional bytes
-            int off = 0;
-            if (type == 0x56) {
-                off = 4;
-            }
+    /**
+     * @param off resend responses carry the original packet after a 4 byte header
+     */
+    private void audio(DatagramPacket packet, int off) {
+        // seqno is on two byte
+        int seqno = (packet.getData()[2 + off] & 0xff) * 256 + (packet.getData()[3 + off] & 0xff);
 
-            // seqno is on two byte
-            int seqno = (packet.getData()[2 + off] & 0xff) * 256 + (packet.getData()[3 + off] & 0xff);
+        // + les 12 (cfr. RFC RTP: champs a ignorer)
+        byte[] pktp = new byte[packet.getLength() - off - 12];
+        System.arraycopy(packet.getData(), 12 + off, pktp, 0, pktp.length);
 
-            // + les 12 (cfr. RFC RTP: champs a ignorer)
-            byte[] pktp = new byte[packet.getLength() - off - 12];
-            for (int i = 0; i < pktp.length; i++) {
-                pktp[i] = packet.getData()[i + 12 + off];
-            }
+        audioBuffer.putPacketInBuffer(seqno, pktp);
+    }
 
-            audioBuffer.putPacketInBuffer(seqno, pktp);
+    /**
+     * Asks the sender for its clock. We do not discipline playback with it, but a sender that
+     * never sees a timing request from the receiver considers the device stalled and pauses.
+     */
+    private void timingRequest() {
+        byte[] request = new byte[32];
+        request[0] = (byte) 0x80;
+        request[1] = (byte) (TYPE_TIMING_REQUEST | 0x80);
+        request[2] = 0x00;
+        request[3] = 0x07;
+        // reference and received timestamps stay zero, the transmit timestamp is ours
+        writeNtpTime(request, 24);
+
+        try {
+            timingSocket.send(new DatagramPacket(request, request.length, rtpClient, packet.getTimingPort()));
+        } catch (IOException e) {
+            logger.log(Level.DEBUG, "timing request failed: " + e.getMessage());
+        }
+    }
+
+    /** Writes the current time as a 64 bit NTP timestamp. */
+    private static void writeNtpTime(byte[] buffer, int offset) {
+        long millis = System.currentTimeMillis();
+        long seconds = millis / 1000 + NTP_EPOCH_OFFSET;
+        long fraction = ((millis % 1000) << 32) / 1000;
+
+        for (int i = 0; i < 4; i++) {
+            buffer[offset + i] = (byte) (seconds >>> (8 * (3 - i)));
+            buffer[offset + 4 + i] = (byte) (fraction >>> (8 * (3 - i)));
         }
     }
 
@@ -129,14 +220,14 @@ public class RaopHandler implements UdpHandler {
      * @param last
      */
     private void resendRequest(int first, int last) {
-logger.info("Resend Request: " + first + "::" + last);
+logger.log(Level.DEBUG, "Resend Request: " + first + "::" + last);
         if (last < first) {
             return;
         }
 
         int len = last - first + 1;
         byte[] request = {
-            (byte) 0x80, (byte) (0x55 | 0x80), 0x01, 0x00, (byte) ((first & 0xFF00) >> 8), (byte) (first & 0xFF),
+            (byte) 0x80, (byte) (TYPE_RESEND_REQUEST | 0x80), 0x01, 0x00, (byte) ((first & 0xFF00) >> 8), (byte) (first & 0xFF),
             (byte) ((len & 0xFF00) >> 8), (byte) (len & 0xFF)
         };
 
@@ -145,7 +236,7 @@ logger.info("Resend Request: " + first + "::" + last);
             controlSocket.send(temp);
 
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
     }
 

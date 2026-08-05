@@ -13,6 +13,8 @@ import javax.sound.sampled.LineListener;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.Mixer;
 
+import static vavi.sound.sampled.airplay.AirPlayMixerProvider.version;
+
 
 /**
  * AirPlayMixer.
@@ -22,11 +24,11 @@ import javax.sound.sampled.Mixer;
  */
 public class AirPlayMixer implements Mixer {
 
-    public static Mixer.Info mixerInfo = new Mixer.Info(
+    public static final Mixer.Info mixerInfo = new Mixer.Info(
         "AirPlay Mixer",
         "vavi",
         "Mixer for AirPlay",
-        "0.0.5") {};
+            version) {};
 
     @Override
     public javax.sound.sampled.Mixer.Info getMixerInfo() {
@@ -100,7 +102,7 @@ public class AirPlayMixer implements Mixer {
     }
 
     /** TODO how about multiple lines */
-    private AirPlayTargetDataLine line = new AirPlayTargetDataLine();
+    private final AirPlayTargetDataLine line = new AirPlayTargetDataLine();
 
     @Override
     public void open() throws LineUnavailableException {
@@ -144,19 +146,14 @@ public class AirPlayMixer implements Mixer {
 
     @Override
     public void synchronize(Line[] lines, boolean maintainSync) {
-        // TODO Auto-generated method stub
-
     }
 
     @Override
     public void unsynchronize(Line[] lines) {
-        // TODO Auto-generated method stub
-
     }
 
     @Override
     public boolean isSynchronizationSupported(Line[] lines, boolean maintainSync) {
-        // TODO Auto-generated method stub
         return false;
     }
 
@@ -165,5 +162,3 @@ public class AirPlayMixer implements Mixer {
         return line.getLineInfo();
     }
 }
-
-/* */

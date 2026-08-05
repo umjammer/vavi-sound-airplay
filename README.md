@@ -1,7 +1,7 @@
 [![release](https://jitpack.io/v/umjammer/vavi-sound-airplay.svg)](https://jitpack.io/#umjammer/vavi-sound-airplay)
 [![Java CI](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/maven.yml/badge.svg)](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/maven.yml)
 [![CodeQL](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/umjammer/vavi-sound-airplay/actions/workflows/codeql-analysis.yml)
-![Java](https://img.shields.io/badge/Java-8-b07219)
+![Java](https://img.shields.io/badge/Java-25-b07219)
 
 # vavi-sound-airplay
 
@@ -13,7 +13,7 @@
 
 this project is a fork of [RPlay](https://github.com/bencall/RPlay) by Benjamin de Callatay
 
-## Installation
+## Instal
 
  * maven: https://jitpack.io/#umjammer/vavi-sound-airplay
  * create key.pk8 from [sharport](https://github.com/albertz/shairport/blob/3892180dde4aefec7a97581d9beda8bee7f68fa8/shairport.c#L1156-L1178) and copy into your class path
@@ -23,23 +23,87 @@ this project is a fork of [RPlay](https://github.com/bencall/RPlay) by Benjamin 
  $ cp key.pk8 src/test/resources
 ```
 
-## Thanks
+## Usage
 
- * Big thanks to David Hammerton for releasing an ALAC decoder and to soiaf for porting it to Java (https://github.com/soiaf/Java-Apple-Lossless-decoder).
- * Thanks to Jame Laird for his C implementation (shairport - https://github.com/albertz/shairport)
- * Thanks to anyone involved in one of the libraries i used for creating this software.
+### Got "Connection ended." soon
 
-## Libraries & References
+```shell
+$ sudo killall -HUP mDNSResponder
+```
 
-These libraries are included in RPlay:
+### Auto start
+
+A receiver does nothing until a sender is pointed at it. Auto start does that for you: as soon as
+the service is announced, it waits for a sender on this host to notice the receiver, selects it as
+that sender's output and starts playback. On shutdown the sender's output is put back.
+
+It is **off unless switched on**, because it reaches out and changes the state of another
+application:
+
+```shell
+ $ java -Dvavi.net.airplay.autostart=true ...
+```
+
+| system property | default | meaning |
+|---|---|---|
+| `vavi.net.airplay.autostart` | `false` | the kill switch, nothing is driven unless this is `true` |
+| `vavi.net.airplay.autostart.client` | first available | which sender to drive, by `AirPlayStarter#getName()` |
+| `vavi.net.airplay.autostart.play` | `true` | `false` routes the output without starting playback |
+| `vavi.net.airplay.autostart.timeout` | `30` | seconds to wait for the sender to discover the receiver |
+
+Failing to auto start is never fatal, the receiver stays announced and can still be selected by
+hand.
+
+Senders are plugged in through `vavi.net.airplay.AirPlayStarter`, found with `ServiceLoader`.
+`MusicAppStarter` (`music`) ships with the project and drives macOS Music.app over AppleScript. To
+drive another client, implement the interface and add a line to
+`META-INF/services/vavi.net.airplay.AirPlayStarter`.
+
+### Testing with Music.app
+
+`MusicAppTest` announces a receiver, lets auto start hand it to Music.app, and asserts that audio
+keeps arriving for 25 seconds, because a receiver that gets the RTSP framing or the timing channel
+wrong streams for about 10 seconds and is then dropped by Music.app.
+
+It needs a real Music.app with at least one track that is on this disk, so it only runs on request:
+
+```shell
+ $ MUSIC_APP_TEST=true mvn test -Dtest=MusicAppTest
+```
+
+Only one receiver can be up at a time: the Bonjour instance name is `<mac>@<name>`, and Music.app
+keeps a single device per hardware address, so a second receiver on the same host displaces the
+first instead of appearing beside it.
+
+Notes about recent Music.app:
+
+ * it does not list a receiver whose Bonjour service cannot be resolved, so the service has to be
+   published on a reachable interface, not on loopback
+ * macOS runs its own AirPlay receiver on port 5000, so the RTSP port is bound before the
+   announcement and the announcement carries the port that was actually obtained
+ * artwork is pushed as `SET_PARAMETER` bodies of several hundred kilobytes, which have to be framed
+   by `Content-Length`
+ * the `SETUP` response has to name our own `control_port` and `timing_port`, and the receiver has to
+   drive the NTP timing exchange, or Music.app pauses after a few seconds
+
+## References
+
+### These libraries are included in RPlay:
 
  * ~~http://www.bouncycastle.org/latest_releases.html~~
  * ~~http://commons.apache.org/~~
  * https://github.com/albertz/shairport
  * ~~https://github.com/soiaf/Java-Apple-Lossless-decoder~~ https://github.com/umjammer/vavi-sound-alac
  * ~~http://jmdns.sourceforge.net~~ https://github.com/jmdns/jmdns
+ * https://github.com/music-assistant/airplay-cli
 
-## Contributors
+### Thanks
+
+* Big thanks to David Hammerton for releasing an ALAC decoder and to soiaf for porting it to Java (https://github.com/soiaf/Java-Apple-Lossless-decoder).
+* Thanks to Jame Laird for his C implementation (shairport - https://github.com/albertz/shairport)
+* Thanks to anyone involved in one of the libraries i used for creating this software.
+
+### Contributors
 
  * [David Hammerton]
  * [James Laird]

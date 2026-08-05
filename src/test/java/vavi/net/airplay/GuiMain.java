@@ -20,12 +20,13 @@ import java.util.prefs.Preferences;
  * @author bencall
  */
 public class GuiMain implements ActionListener {
-    private JButton startButton;
-    private JButton stopButton;
-    private JTextField nameField;
-    private JPasswordField passField;
+
+    private final JButton startButton;
+    private final JButton stopButton;
+    private final JTextField nameField;
+    private final JPasswordField passField;
     private RtspServer server;
-    private Preferences prefs;
+    private final Preferences prefs;
 
     /**
      * @param args

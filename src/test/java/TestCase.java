@@ -14,7 +14,9 @@ import javax.sound.sampled.Mixer;
 import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.TargetDataLine;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import vavi.net.airplay.RtspServer;
 import vavi.sound.sampled.airplay.AirPlayMixer;
@@ -30,28 +32,23 @@ import static vavi.sound.SoundUtil.volume;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (umjammer)
  * @version 0.00 2012/06/11 umjammer initial version <br>
  */
-public class Test2 {
+class TestCase {
 
     @Test
     void test() throws Exception {
-        System.err.println(String.join(", ", Arrays.stream(RtspServer.RtspListener.RequestType.values()).map(Enum::toString).toArray(String[]::new)));
+        Debug.println(String.join(", ", Arrays.stream(RtspServer.RtspListener.RequestType.values()).map(Enum::toString).toArray(String[]::new)));
     }
 
     @Test
     void test2() throws Exception {
         Mixer.Info[] infos = AudioSystem.getMixerInfo();
-        Arrays.stream(infos).forEach(System.err::println);
+        Arrays.stream(infos).forEach(i -> System.err.println(i + ", " + i.getClass().getName()));
     }
 
-    /**
-     * @param args
-     */
-    public static void main(String[] args) throws Exception {
-        t2(args);
-    }
-
-    /** by spi */
-    static void t2(String[] args) throws Exception {
+    @Test
+    @DisplayName("via spi")
+    @EnabledIfSystemProperty(named = "vavi.test", matches = "ide")
+    void test3() throws Exception {
         // airplay
         Mixer mixer = AudioSystem.getMixer(AirPlayMixer.mixerInfo);
 Debug.println(mixer.getMixerInfo());
@@ -89,8 +86,10 @@ Debug.println("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX stream end.");
         airplay.close();
     }
 
-    /** direct */
-    static void t1(String[] args) throws Exception {
+    @Test
+    @DisplayName("api direct")
+    @EnabledIfSystemProperty(named = "vavi.test", matches = "ide")
+    void test4() throws Exception {
         // airplay
         AudioFormat airplayFormat = new AudioFormat(44100, 16, 2, true, true);
         TargetDataLine airplay = new AirPlayTargetDataLine();
@@ -125,5 +124,3 @@ Debug.println("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX stream end.");
         airplay.close();
     }
 }
-
-/* */

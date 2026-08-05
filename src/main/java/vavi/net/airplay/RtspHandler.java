@@ -4,23 +4,23 @@
 
 package vavi.net.airplay;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
+import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.lang.System.Logger.Level;
+import java.lang.System.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,9 +42,9 @@ import vavi.util.ByteUtil;
  */
 public class RtspHandler implements Runnable {
 
-    private static Logger logger = Logger.getLogger(RtspHandler.class.getName());
+    private static final Logger logger = System.getLogger(RtspHandler.class.getName());
 
-    private List<RtspListener> listeners = new ArrayList<>();
+    private final List<RtspListener> listeners = new ArrayList<>();
 
     protected void fireUpdate(RtspEvent request) {
         listeners.forEach(l -> l.update(request));
@@ -58,11 +58,14 @@ public class RtspHandler implements Runnable {
 
     public void setRaopSink(RaopSink.Buffer sink) {
         this.sink = sink;
-//Debug.println("rtsp sink set: " + sink + "@" + this.hashCode());
+//logger.log(Level.DEBUG, "rtsp sink set: " + sink + "@" + this.hashCode());
     }
 
+    /** playback lead the sender may build up, in frames. 2 seconds at 44100 Hz */
+    private static final int AUDIO_LATENCY = 88200;
+
     // Connected socket
-    private Socket socket;
+    private final Socket socket;
 
     private int[] fmtp;
     // ANNOUNCE request infos
@@ -70,21 +73,22 @@ public class RtspHandler implements Runnable {
 
     // Audio listener
     private RaopHandler raopHandler;
-    private byte[] hwAddr;
-    private BufferedReader in;
-    private transient String password;
+    /** the last volume the sender set, in dB */
+    private double volume = -30;
+    private final byte[] hwAddr;
+    private final InputStream in;
+    private final transient String password;
     private RtspResponse response;
 
     // Pre-define patterns
     private static final Pattern authPattern = Pattern
             .compile("Digest username=\"(.*)\", realm=\"(.*)\", nonce=\"(.*)\", uri=\"(.*)\", response=\"(.*)\"");
-    private static final Pattern completedPacket = Pattern.compile("(.*)\r\n\r\n");
     private static final Pattern announcePattern = Pattern.compile("^a=([^:]+):(.+)", Pattern.MULTILINE);
     private static final Pattern controlPattern = Pattern.compile(";control_port=(\\d+)");
     private static final Pattern timingPattern = Pattern.compile(";timing_port=(\\d+)");
     private static final Pattern volumePattern = Pattern.compile("volume: (.+)");
 
-    private Crypto crypto;
+    private final Crypto crypto;
 
     public RtspHandler(byte[] hwAddr, Socket socket) throws IOException {
         this(hwAddr, socket, null);
@@ -94,7 +98,7 @@ public class RtspHandler implements Runnable {
         this.hwAddr = hwAddr;
         this.socket = socket;
         this.password = password;
-        in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+        in = new BufferedInputStream(socket.getInputStream());
 
         try {
             crypto = new Crypto();
@@ -155,16 +159,21 @@ public class RtspHandler implements Runnable {
 
             byte[] ip = ((InetSocketAddress) localAddress).getAddress().getAddress();
 
-logger.fine("challenge: " + ByteUtil.toHexString(ip) + ", " + ByteUtil.toHexString(hwAddr));
+logger.log(Level.DEBUG, "challenge: " + ByteUtil.toHexString(ip) + ", " + ByteUtil.toHexString(hwAddr));
             // Write
             response.addHeader("Apple-Response", getChallengeResponse(challenge, ip, hwAddr));
 //        } else {
-//logger.info("challenge is null");
+//logger.log(Level.INFO, "challenge is null");
+        }
+
+        RequestType method = requestType(request);
+        if (method == null) {
+            logger.log(Level.WARNING, "REQUEST(" + request.getMethod() + "): Not Supported Yet!");
+            response.flush();
+            return response;
         }
 
 try {
-        // packet request
-        RequestType method = RequestType.valueOf(request.getMethod());
         switch (method) {
         case OPTIONS:
             // The response field
@@ -172,7 +181,7 @@ try {
             break;
         case ANNOUNCE:
             // Nothing to do here. Juste get the keys and values
-            Matcher m = announcePattern.matcher(request.getContent());
+            Matcher m = announcePattern.matcher(text(request));
             while (m.find()) {
                 if (m.group(1).contentEquals("fmtp")) {
                     // Parse FMTP as array
@@ -208,10 +217,16 @@ try {
             }
 
             // Launching audioserver
-//Debug.println("sink: " + sink + "@" + this.hashCode());
-            raopHandler = new RaopHandler(new RaopPacket(aesIv, aesKey, fmtp, controlPort, timingPort), sink);
+//logger.log(Level.DEBUG, "sink: " + sink + "@" + this.hashCode());
+            raopHandler = new RaopHandler(new RaopPacket(aesIv, aesKey, fmtp, controlPort, timingPort),
+                                          socket.getInetAddress(), sink);
 
-            response.addHeader("Transport", request.getHeader("Transport") + ";server_port=" + raopHandler.getServerPort());
+            // the ports have to be ours. echoing the sender's own control and timing ports back
+            // sends its sync packets and timing replies nowhere, and it gives up after a few seconds
+            response.addHeader("Transport", "RTP/AVP/UDP;unicast;mode=record"
+                    + ";server_port=" + raopHandler.getServerPort()
+                    + ";control_port=" + raopHandler.getControlPort()
+                    + ";timing_port=" + raopHandler.getTimingPort());
 
             // ??? Why ???
             response.addHeader("Session", "DEADBEEF");
@@ -223,39 +238,70 @@ try {
             // Note 1: Initial value for the RTP Sequence Number, random 16 bit value
             // Note 2: Initial value for the RTP Timestamps, random 32 bit value
 
+            // how far ahead of playback the sender may run, in frames. iTunes assumes 2 seconds
+            response.addHeader("Audio-Latency", String.valueOf(AUDIO_LATENCY));
             break;
         case FLUSH:
-            raopHandler.flush();
-
+            if (raopHandler != null) {
+                raopHandler.flush();
+            }
             break;
         case TEARDOWN:
             response.addHeader("Connection", "close");
 
             break;
         case SET_PARAMETER:
-            // Timing port
-            m = volumePattern.matcher(request.getContent());
-            if (m.find()) {
-                double volume = Math.pow(10.0, 0.05 * Double.parseDouble(m.group(1)));
-                raopHandler.setVolume(65536.0 * volume);
+            // metadata and artwork also arrive here, with a binary body we have no use for
+            m = volumePattern.matcher(text(request));
+            if (m.find() && raopHandler != null) {
+                volume = Double.parseDouble(m.group(1));
+                raopHandler.setVolume(65536.0 * Math.pow(10.0, 0.05 * volume));
             }
 
             break;
+        case GET_PARAMETER:
+            // Music.app polls the volume to keep its own slider in sync
+            if (text(request).contains("volume")) {
+                response.setContent("text/parameters", "volume: " + volume + "\r\n");
+            }
+            break;
         default:
-            logger.warning("REQUEST(" + method + "): Not Supported Yet!");
-            logger.warning(request.toString());
+            logger.log(Level.WARNING, "REQUEST(" + method + "): Not Supported Yet!");
+            logger.log(Level.WARNING, request.toString());
             break;
         }
 
         fireUpdate(new RtspEvent(this, method));
 
 } catch (IllegalArgumentException e) {
- logger.warning(e.getMessage());
+ logger.log(Level.WARNING, e.getMessage());
 }
 
         // We close the response
         response.flush();
         return response;
+    }
+
+    /**
+     * The request the sender made, or null when it is not one we implement.
+     * Recent Music.app also probes AirPlay 2 endpoints with POST and GET, which are not ours.
+     */
+    private static RequestType requestType(RtspRequest request) {
+        String method = request.getMethod();
+        if (method == null) {
+            return null;
+        }
+        try {
+            return RequestType.valueOf(method);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** The request body as text, empty when it has none or it is binary. */
+    private static String text(RtspRequest request) {
+        String content = request.getContent();
+        return content != null ? content : "";
     }
 
     /**
@@ -281,7 +327,7 @@ try {
                 hashtext.insert(0, "0");
             }
         } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
         }
 
         return hashtext.toString();
@@ -292,7 +338,7 @@ try {
         try {
             return crypto.getChallengeResponce(challenge, ip, hwAddr);
         } catch (InvalidKeyException | IllegalBlockSizeException | BadPaddingException e) {
-e.printStackTrace();
+logger.log(Level.ERROR, e.getMessage(), e);
             return null;
         }
     }
@@ -308,7 +354,7 @@ e.printStackTrace();
             // Encrypt
             return crypto.decrypt(array);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.log(Level.ERROR, e.getMessage(), e);
             return null;
         }
     }
@@ -316,66 +362,49 @@ e.printStackTrace();
     /**
      * Thread to listen packets
      */
+    @Override
     public void run() {
         try {
-            do {
-logger.fine("listening packets ... ");
-                // feed buffer until packet completed
-                StringBuilder packet = new StringBuilder();
-                int ret;
-                do {
-                    char[] buffer = new char[4096];
-                    ret = in.read(buffer);
-                    packet.append(new String(buffer));
-                } while (ret != -1 && !completedPacket.matcher(packet.toString()).find());
+            OutputStream out = socket.getOutputStream();
 
-                if (ret != -1) {
-                    // We handle the packet
-                    RtspRequest request = new RtspRequest(packet.toString());
-                    RtspResponse response = this.handleRequest(request);
-if (logger.isLoggable(Level.FINE)) {
+            while (true) {
+logger.log(Level.DEBUG, "listening packets ... ");
+                RtspRequest request = RtspRequest.read(in);
+                if (request == null) {
+                    break;
+                }
+
+                RtspResponse response = this.handleRequest(request);
+if (logger.isLoggable(Level.DEBUG)) {
  System.out.println(request.toDebugString());
  System.out.println(response.toDebugString());
 }
-                    // Write the response to the wire
-                    try {
-                        BufferedWriter oStream = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream()));
-                        oStream.write(response.toString());
-                        oStream.flush();
-                    } catch (IOException e) {
-                        e.printStackTrace();
-                    }
+                // Write the response to the wire
+                out.write(response.toString().getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
 
-                    if ("TEARDOWN".equals(request.getMethod())) {
-                        socket.close();
-                        socket = null;
-                    }
-                } else {
-                    socket.close();
-                    socket = null;
+                if ("TEARDOWN".equals(request.getMethod())) {
+                    break;
                 }
-            } while (socket != null);
+            }
 
         } catch (IOException e) {
-            e.printStackTrace();
-
+            logger.log(Level.ERROR, e.getMessage(), e);
+        } catch (Throwable t) {
+            // this runs in an executor, an exception left to the future would be lost silently
+            logger.log(Level.ERROR, t.getMessage(), t);
         } finally {
             try {
-                if (in != null)
-                    in.close();
+                socket.close();
             } catch (IOException e) {
-                e.printStackTrace();
-            } finally {
-                try {
-                    if (socket != null)
-                        socket.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
+                logger.log(Level.ERROR, e.getMessage(), e);
+            }
+            if (raopHandler != null) {
+                raopHandler.stop();
             }
         }
 
         fireUpdate(new RtspEvent(this, EventType.CONNECTION_ENDED));
-logger.fine("connection ended.");
+logger.log(Level.DEBUG, "connection ended.");
     }
 }

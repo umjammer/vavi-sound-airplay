@@ -9,15 +9,14 @@ package vavi.net.airplay;
  * @author bencall
  */
 public class RaopPacket {
-    private byte[] aesIv;
-    private byte[] aesKey;
-    private int controlPort;
-    @SuppressWarnings("unused")
-    private int timingPort;
-    private int frameSize;
-    private int sampleSize;
+    private final byte[] aesIv;
+    private final byte[] aesKey;
+    private final int controlPort;
+    private final int timingPort;
+    private final int frameSize;
+    private final int sampleSize;
     private BiquadFilter filter;
-    private int[] fmtp;
+    private final int[] fmtp;
 
     /**
      * @throws IllegalArgumentException when sample size is not 16
@@ -71,6 +70,11 @@ public class RaopPacket {
 
     public int getControlPort() {
         return this.controlPort;
+    }
+
+    /** the port the sender answers timing requests on */
+    public int getTimingPort() {
+        return this.timingPort;
     }
 
     public int getFrameSize() {

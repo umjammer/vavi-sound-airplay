@@ -16,13 +16,13 @@ import java.util.concurrent.Executors;
  */
 public class RaopSink {
 
-    private RaopPacket packet;
+    private final RaopPacket packet;
     private volatile long fixVolume = 0x10000;
     private short randA, randB;
-    private RaopBuffer audioBuffer;
+    private final RaopBuffer audioBuffer;
     private boolean stopThread = false;
-    private Buffer sinkBuffer;
-    private ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Buffer sinkBuffer;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public interface Buffer {
         int write(byte[] b, int ofs, int len);

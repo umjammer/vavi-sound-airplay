@@ -10,7 +10,9 @@ package vavi.net.airplay;
  */
 public class RtspResponse {
 
-    private StringBuilder response = new StringBuilder();
+    private final StringBuilder response = new StringBuilder();
+
+    private String content = "";
 
     public RtspResponse(String firstLine) {
         response.append(firstLine).append("\r\n");
@@ -21,10 +23,20 @@ public class RtspResponse {
     }
 
     /**
+     * Gives the response a body. Only textual bodies are needed, senders ask us for the volume
+     * and nothing else.
+     */
+    public void setContent(String contentType, String content) {
+        this.content = content;
+        addHeader("Content-Type", contentType);
+        addHeader("Content-Length", String.valueOf(content.length()));
+    }
+
+    /**
      * close the response
      */
     public void flush() {
-        response.append("\r\n");
+        response.append("\r\n").append(content);
     }
 
     @Override

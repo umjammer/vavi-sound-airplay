@@ -5,6 +5,8 @@
 package vavi.net.airplay;
 
 import java.io.IOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.util.concurrent.ExecutorService;
@@ -18,6 +20,8 @@ import java.util.concurrent.Executors;
  */
 public class UdpServer {
 
+    private static final Logger logger = System.getLogger(UdpServer.class.getName());
+
     public interface UdpHandler {
         void packetReceived(DatagramSocket socket, DatagramPacket packet);
     }
@@ -25,11 +29,11 @@ public class UdpServer {
     // Constants
     public static final int MAX_PACKET = 2048;
     // Instance variables
-    private DatagramSocket socket;
-    private UdpHandler handler;
-    private boolean stopThread = false;
+    private final DatagramSocket socket;
+    private final UdpHandler handler;
+    private volatile boolean stopThread = false;
 
-    private ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public UdpServer(DatagramSocket socket, UdpHandler handler) {
         this.socket = socket;
@@ -38,24 +42,18 @@ public class UdpServer {
     }
 
     private void run() {
-        boolean fin = stopThread;
-        while (!fin) {
+        while (!stopThread) {
             byte[] buffer = new byte[MAX_PACKET];
             DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
             try {
-                synchronized (socket) {
-                    if (socket != null) {
-                        socket.receive(packet);
-                        handler.packetReceived(socket, packet);
-                    }
-                }
+                socket.receive(packet);
+                handler.packetReceived(socket, packet);
             } catch (IOException e) {
-                e.printStackTrace();
-            }
-
-            // Stop
-            synchronized (this) {
-                fin = this.stopThread;
+                if (stopThread || socket.isClosed()) {
+                    // closing the socket is how the loop is woken up
+                    break;
+                }
+                logger.log(Level.ERROR, e.getMessage(), e);
             }
         }
     }

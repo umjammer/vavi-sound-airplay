@@ -13,9 +13,9 @@ package vavi.net.airplay;
 public class BiquadFilter {
 
     private static class Biquad {
-        double[] hist = new double[2];
-        double[] a = new double[2];
-        double[] b = new double[3];
+        final double[] hist = new double[2];
+        final double[] a = new double[2];
+        final double[] b = new double[3];
 
         Biquad(double freq, double Q, double samplingRate, double frameSize) {
             double w0 = 2 * Math.PI * freq / (samplingRate / frameSize);
@@ -41,9 +41,10 @@ public class BiquadFilter {
     private  double playbackRate = 1.0;
     // local clock is slower by
     private double estDrift = 0.0;
-    private Biquad driftLpf;
+    private final Biquad driftLpf;
     private double estErr, lastErr;
-    private Biquad errLpf, errDerivLpf;
+    private final Biquad errLpf;
+    private final Biquad errDerivLpf;
     private double desiredFill;
     private int fillCount;
     private static final double CONTROL_A = 1e-4;
