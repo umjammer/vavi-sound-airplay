@@ -50,7 +50,10 @@ public class AirPlayTargetDataLine implements TargetDataLine {
         listeners.forEach(l -> l.update(event));
     }
 
-    private boolean isOpen;
+    /** notified when a client connects */
+    private final Object openLock = new Object();
+
+    private volatile boolean isOpen;
 
     private boolean isAnnounced;
 
@@ -97,13 +100,18 @@ public class AirPlayTargetDataLine implements TargetDataLine {
 
     @Override
     public void start() {
-        while (!isOpen) {
-            try { Thread.sleep(5000); } catch (InterruptedException e) { Debug.printStackTrace(e); }
-if (!isAnnounced) {
- logger.log(Level.DEBUG, "waiting for server open...");
-} else {
- logger.log(Level.DEBUG, "connect me from iTunes...");
+        // don't be late for the connection, audio overruns the buffer until it's read
+        synchronized (openLock) {
+            while (!isOpen) {
+                try { openLock.wait(5000); } catch (InterruptedException e) { Debug.printStackTrace(e); }
+if (!isOpen) {
+ if (!isAnnounced) {
+  logger.log(Level.DEBUG, "waiting for server open...");
+ } else {
+  logger.log(Level.DEBUG, "connect me from iTunes...");
+ }
 }
+            }
         }
         isRunning = true;
         fireUpdate(new LineEvent(this, javax.sound.sampled.LineEvent.Type.START, -1));
@@ -185,7 +193,10 @@ logger.log(Level.DEBUG, "server is already running");
 logger.log(Level.DEBUG, "rtsp event type: " + r.getType());
             if (r.getType() == RequestType.SETUP) {
                 if (!isOpen) {
-                    isOpen = true;
+                    synchronized (openLock) {
+                        isOpen = true;
+                        openLock.notifyAll();
+                    }
                     fireUpdate(new LineEvent(AirPlayTargetDataLine.this, javax.sound.sampled.LineEvent.Type.OPEN, -1));
                 }
             } else if (r.getType() == EventType.MDNS_ANNOUNCED) {
