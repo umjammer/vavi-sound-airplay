@@ -117,7 +117,7 @@ Notes about recent Music.app:
 ## TODO
 
  * ~~be javax.sound.sampled.spi~~
- * javax.sound.sampled.Port ???
+ * ~~javax.sound.sampled.Port ???~~ current usage is correct. "port" is for controllers like volume, mute switch etc.
  * [JustePort](http://nanocrew.net/software/justeport/) (WIP)
  * [jjjuste](http://www.acooke.org/jara/jjjuste/) (not tested)
  * [JAirPort](https://github.com/froks/JAirPort) (not work)
